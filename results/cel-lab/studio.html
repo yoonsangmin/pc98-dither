@@ -1,0 +1,167 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#13141b">
+<title>셀 채색실 · 픽셀 붓</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f2f0ed;background:#101118;color-scheme:dark;font:14px/1.45 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;--bg:#1a1b26;--edge:#343746;--hi:#ffb597;--blue:#8adfdb;--low:#adb1c2;--header:62px}button,label,select,a,input{font:inherit;cursor:pointer}button,select,a.btn,label.btn{color:inherit;background:#262936;border:1px solid #3a3c4b;border-radius:7px;min-height:36px;padding:7px 10px;text-align:center;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;line-height:1.25}select{text-align:left;min-width:0;max-width:100%}
+button:hover,a.btn:hover,label.btn:hover,.tools button:hover{border-color:var(--hi)}button:disabled{cursor:default;opacity:.4}
+button.on,button[aria-pressed=true]{background:#392931;border-color:#d6947d;color:#ffc9b5}
+button.primary{background:#ffb597;border-color:#ffb597;color:#2a1810;font-weight:750}a{color:var(--hi);text-decoration:none}
+input[type=range]{width:100%;min-width:32px;accent-color:var(--hi);min-height:22px;margin:0}input[type=checkbox]{width:16px;height:16px;accent-color:var(--hi);margin:0}
+h1,h2,p{margin:0}h1{font-size:19px;letter-spacing:-.5px;font-weight:730}h2{font-size:14px;font-weight:700}small,.small,.muted{font-size:12px;color:var(--low)}p{line-height:1.6}
+header,.row,.bar,.between,.checks,.line,nav{display:flex;gap:7px;align-items:center}.between{justify-content:space-between}.row,.bar,.checks{flex-wrap:wrap}.push{margin-left:auto}.grow{flex:1;min-width:0}
+header{padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--edge);min-height:var(--header);gap:9px}
+.mark{display:inline-block;width:17px;height:17px;vertical-align:-1px;background:conic-gradient(#795895 0 25%,var(--hi) 25% 50%,#795895 50% 75%,var(--hi) 75%);margin-right:10px}
+header .sep{width:1px;background:var(--edge);height:22px;margin:0 5px}#subject{max-width:170px}
+main{display:grid;grid-template-columns:270px minmax(0,1fr) 298px;height:calc(100dvh - var(--header));min-height:500px}
+aside{background:var(--bg);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#454556 transparent;border-right:1px solid var(--edge)}
+#right{border:0;border-left:1px solid var(--edge);display:flex;flex-direction:column}
+section{padding:15px;border-bottom:1px solid var(--edge);display:flex;flex-direction:column;gap:11px}
+#layers{overflow-y:auto;scrollbar-width:thin;flex:1;min-height:130px;overscroll-behavior:contain}
+#deck{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.bar{padding:9px 11px;border-bottom:1px solid var(--edge);background:#151721}
+.bar button,.bar select,.compact button{min-height:32px;padding:6px 9px;font-size:13px}
+#view{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:1;min-height:0;touch-action:none;user-select:none;background:radial-gradient(#2c2f3d .8px,transparent .8px) 0 0 / 12px 12px}
+#scene{display:block;position:absolute;touch-action:none;background:repeating-conic-gradient(#262732 0 25%,#333441 0 50%) 50% / 16px 16px;image-rendering:pixelated;box-shadow:0 0 0 1px #3a3c49,0 8px 35px #0005}
+#overlay{position:absolute;top:0;left:0;pointer-events:none;width:100%;height:100%}
+#ticker{padding:9px 14px;min-height:40px;background:#171923;font-size:12px;color:#d6d8e6;border-top:1px solid var(--edge);display:flex;align-items:center;gap:6px}
+#status{flex:1}#xy{font-family:monospace;color:var(--blue)}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.tools button{font-size:13px;min-height:39px;padding:6px 4px}.checks label,.row label{display:flex;align-items:center;gap:6px}
+#pair{display:grid;grid-template-columns:1fr 30px 1fr;gap:4px}#pair button{font-size:12px;padding:5px;gap:6px}#pair i{height:19px;width:19px;border-radius:3px;box-shadow:inset 0 0 0 1px #fff3}
+#swatches,#clips{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}#swatches button,#clips button{position:relative;font:10px/1 monospace;aspect-ratio:1;min-height:0;padding:0;align-items:end;justify-content:flex-end;border-radius:5px;border:1px solid #ffffff30}
+#swatches span,#clips span{padding:2px;color:#fff;text-shadow:1px 1px 1px #000;background:#0005;border-radius:3px}#swatches button.on,#clips button.on{box-shadow:0 0 0 2px #fff;border-color:#000}#clips button:not(.on){opacity:.56}
+#shade{image-rendering:pixelated;width:100%;height:32px;border:1px solid var(--edge);border-radius:4px}
+.line{font-size:13px}.line>*:first-child{flex:0 0 49px}.line output{min-width:44px;text-align:right;color:var(--hi);font-variant-numeric:tabular-nums}
+#zone{width:100%}#pickRGB{width:32px;background:transparent;height:30px;border:0;padding:0}#hex{font:13px monospace}
+#name{width:100%;background:#131520;border:1px solid var(--edge);border-radius:6px;padding:8px 9px;color:#f2f3fa;cursor:text;min-width:0}
+.entry{display:flex;gap:5px;align-items:center;padding:3px 9px;border-bottom:1px solid #292b39}.entry button{border:0;background:transparent;border-radius:3px;padding:5px}
+.entry.selected{background:#423036;box-shadow:inset 3px 0 0 var(--hi)}
+.entry.off .title{opacity:.48}.entry .title{text-align:left;display:flex;flex-direction:column;align-items:start;gap:2px;font-size:13px;white-space:nowrap;overflow:hidden;flex:1}
+.title strong{width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:550}.title small{font-variant-numeric:tabular-nums;font-size:11px}
+.entry .eye{width:29px;color:var(--blue);font-size:18px}.entry .chip{height:14px;width:14px;border-radius:4px;border:1px solid #fff3}
+#editline{border:1px solid #79574f;background:#2d2329;border-radius:5px;padding:9px;display:flex;flex-direction:column;gap:7px}
+#guide{font-size:12px;color:#aeb9ca;min-height:34px}details summary{cursor:pointer;color:var(--hi)}details>div{padding-top:10px;display:grid;gap:8px}#mobile{display:none}
+dialog{background:#20222e;color:inherit;border:1px solid #494a60;border-radius:13px;max-width:min(520px,94vw);padding:20px;line-height:1.7}dialog::backdrop{background:#03040ac9}dialog li{margin-bottom:12px}dialog ol{padding-left:22px}
+#notice{position:fixed;z-index:4;top:76px;left:50%;transform:translateX(-50%);min-width:240px;max-width:92%;padding:11px 18px;border-radius:9px;background:#ffeecc;color:#2d1e19;box-shadow:0 4px 24px #0006;text-align:center;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:1140px){body{--header:60px}header{gap:5px;padding:8px}header .sep,.word{display:none}main{grid-template-columns:247px minmax(0,1fr) 249px}section{padding:12px;gap:9px}header button,header label.btn,header a.btn{font-size:13px;padding:6px}#subject{max-width:130px}h1{font-size:17px}}
+@media(max-width:900px){
+ body{--header:93px;font-size:13px}header{flex-wrap:wrap;gap:5px;justify-content:space-between;padding:6px 9px}
+ #subject{max-width:none;flex:1}#exportPNG{margin-left:0}header .push{margin-left:0}header #exportJSON{margin-left:auto}
+ header h1{font-size:16px}header button,header label.btn,header a.btn{min-height:35px;font-size:12px}header .break{flex-basis:100%;height:0}
+ main{display:flex;flex-direction:column;height:calc(100dvh - var(--header));min-height:500px}
+ #deck{order:-2;flex:1;min-height:220px}#mobile{order:-1;display:flex;gap:3px;background:#191b28;padding:5px;border-bottom:1px solid var(--edge)}
+ #mobile button{flex:1;min-height:35px;padding:6px 5px;font-size:13px}
+ aside,#right{border:0;max-height:min(37dvh,350px);height:min(37dvh,350px);overflow:auto;flex:none;padding-bottom:env(safe-area-inset-bottom)}
+ #left section{padding:10px 12px}.bar{gap:4px;padding:5px}.bar select,.bar button{padding:5px 7px;font-size:12px;min-height:33px}
+ #layers{min-height:170px;overflow:visible}#right{display:block}#right section{padding:9px 11px}
+ #ticker{min-height:29px;padding:5px 8px;font-size:11px}#viewMenu{max-width:112px}#btnGrid,#xy{display:none}
+ .tools{grid-template-columns:repeat(5,1fr)}.tools button{min-height:37px}.line{font-size:13px}.line input{min-height:27px}
+ #swatches,#clips{gap:6px;grid-template-columns:repeat(8,minmax(0,1fr))}#swatches button,#clips button{max-height:48px;width:100%}
+ #guide{min-height:17px}.mobhide{display:none!important}#mobile .zoomtag{min-width:40px}
+}
+@media(max-width:410px){header .mark{display:none}header h1{font-size:15px}header{gap:4px;padding:6px}header button,header label.btn,header a.btn{padding:5px 7px}#subject{max-width:120px}#btnMask{font-size:11px}#viewMenu{max-width:94px}.bar button,.bar select{padding:5px}#mobile button{font-size:12px}.tools button{font-size:12px}}
+@media(max-width:900px){
+ body{display:flex;flex-direction:column;height:100dvh;min-height:480px}
+ main{flex:1;min-height:0;height:auto}
+ header{flex:none;min-height:0}
+ #deck{min-height:165px}
+ #left,#right{height:min(35dvh,340px);max-height:min(35dvh,340px)}
+}
+@media(max-width:380px){
+ header .caption{display:none}
+ header #undo,header #redo{font-size:18px;padding:4px 8px;min-width:34px}
+ header #exportJSON{margin-left:0}
+ header .push,.bar .push{display:none}
+ header button,header label.btn,header a.btn{padding:5px 6px}
+ .bar{gap:3px;justify-content:space-between}
+ #viewMenu{max-width:85px;padding:3px}
+ .bar button{min-width:24px;padding:5px}
+ .bar #btnMask{padding:5px 3px}
+ #hold{font-size:11px}
+ #mobile button{padding:6px 2px}
+}
+@media(max-width:345px){
+ header #help{padding:3px}
+ header button,header label.btn,header a.btn{padding:4px;font-size:11px}
+ header #undo,header #redo{min-width:30px;padding:4px}
+ header #subject{max-width:99px}
+ #fit{max-width:58px;font-size:10px;padding:3px}
+ #hold{max-width:50px;font-size:10px;padding:3px}
+ #viewMenu{max-width:78px}
+}
+</style></head>
+<body>
+<header><h1><i class="mark"></i>셀 채색실</h1><span class="sep"></span>
+<select id="subject" aria-label="예제 선택"><option value="mage">기준 마법사</option><option value="traveler">등불 여행자</option><option value="portrait">기도하는 수녀</option><option value="knight">푸른 머리 기사</option><option value="ae6">마법사 2</option><option value="paint">이전 채색</option></select>
+<label class="btn" for="upload">원화 열기</label><input id="upload" type="file" accept="image/png,image/webp,image/jpeg" hidden>
+<a id="compare" class="btn" href="compare.html">비교 ↗</a><div class="break"></div>
+<button id="help">사용법</button><button id="undo" aria-label="실행 취소">↶<span class="caption">&nbsp;취소</span></button><button id="redo" aria-label="다시 실행">↷<span class="caption">&nbsp;다시</span></button>
+<span class="push"></span><label class="btn" for="importJSON">JSON 열기</label><input type="file" id="importJSON" accept=".json,application/json" hidden>
+<button id="exportJSON">작업 저장</button><button id="exportPNG" class="primary">PNG<span class="word">&nbsp;저장</span></button></header>
+<main>
+<aside id="left">
+<section id="toolPanel">
+<div class="between"><h2 id="title">새 붓질</h2><button id="fresh">＋ 새 레이어</button></div>
+<div class="tools" id="tools">
+<button data-tool="path" class="on">붓</button><button data-tool="pencil">1px 연필</button><button data-tool="area">올가미</button><button data-tool="box">사각형</button><button data-tool="flood">채우기</button><button data-tool="pick">스포이트</button><button data-tool="axis">방향</button>
+<button data-tool="move">위치</button><button data-tool="pan">손바닥</button><button data-tool="erase">복원</button>
+</div>
+<p id="guide"></p>
+<div id="editline" hidden><input id="name" maxlength="85" aria-label="레이어 이름"><div class="row compact"><button id="morePaint">범위 추가</button><button id="cut">범위 빼기</button><button id="del">삭제</button></div>
+<div class="row compact"><button id="showArea">범위 보기</button><button id="unCut" hidden>뺀 곳 복원</button></div></div>
+<label class="line"><span>채색</span><select id="mode" class="grow">
+<option value="soft">가장자리 옅게</option><option value="flat">일정한 밀도</option><option value="linear">방향 그라데이션</option><option value="radial">원형 그라데이션</option><option value="restore">밑그림 복원</option><option value="protect">보호 영역 추가</option><option value="open">보호 영역 해제</option></select></label>
+<label class="line"><span>붓 크기</span><input id="r" type="range" min="0" max="96" value="10"><output id="rVal">21 px</output></label>
+</section>
+<section id="paintPanel">
+<div class="between"><h2>두 색으로 칠하기</h2><button id="under">밑색 유지</button></div>
+<div id="pair"><button id="a" aria-label="바탕색"></button><button id="swap" aria-label="두 색 교환">⇄</button><button id="b" aria-label="칠할 색"></button></div>
+<div id="swatches"></div>
+<canvas id="shade" width="120" height="16" aria-label="혼색 미리보기"></canvas>
+<label class="line"><span>무늬</span><select id="pattern" class="grow"><option value="check">체커 2×2</option><option value="fine">Bayer 4×4</option><option value="dot">뭉친 점</option><option value="slash">사선</option></select></label>
+<label class="line"><span id="loTitle">바깥</span><input type="range" min="0" max="100" id="lo"><output id="loVal"></output></label>
+<label class="line"><span id="hiTitle">중심</span><input type="range" min="0" max="100" id="hi"><output id="hiVal"></output></label>
+<p class="muted" id="density"></p>
+<details><summary>팔레트 색 바꾸기</summary><div><div class="row"><input type="color" id="pickRGB" aria-label="선택한 팔레트 색 변경"><span id="hex"></span><button id="resetRGB">색 복원</button></div>
+<p class="muted">선택한 색을 그림 전체에서 RGB444로 교체합니다. 보호 범위와 공유하는 색은 잠깁니다.</p></div></details>
+</section>
+<section id="maskPanel">
+<h2>칠할 곳 제한</h2>
+<label class="row"><input id="guard" type="checkbox" checked>자동 얼굴 보호</label>
+<div class="row compact"><button id="protect">보호 그리기</button><button id="unprotect">보호 지우기</button></div>
+<p class="muted" id="guardDesc"></p>
+<select id="zone" aria-label="밑그림 색 영역"></select>
+<div class="row compact"><button id="getZone">화면에서 영역 선택</button><button id="getInk">색 지정</button></div>
+<div class="between"><h2>밑그림에서 허용할 색</h2><button id="allInk">전부 허용</button></div><div id="clips"></div>
+<p id="clipInfo" class="muted"></p>
+</section>
+</aside>
+<div id="deck">
+<div class="bar"><select id="viewMenu" aria-label="화면 전환"><option value="result">붓 채색</option><option value="base">F 자동</option><option value="lit">H 자동 광원</option><option value="prior">A 기존</option><option value="original">축소 원화</option><option value="zones">색 영역</option><option value="band">명암 경계</option><option value="diff">변경 위치</option></select>
+<button id="btnMask">보호 표시</button><button id="btnGrid">격자</button><button id="hold">누르면 F</button>
+<div class="push"></div><button id="minus" aria-label="축소">−</button><button id="fit" title="화면에 맞추기">맞춤</button><button id="plus" aria-label="확대">＋</button></div>
+<div id="view"><canvas id="scene" aria-label="편집할 픽셀 그림"></canvas><canvas id="overlay"></canvas></div>
+<div id="ticker"><span id="status" role="status">원화를 준비하고 있습니다.</span><span id="xy"></span></div>
+</div>
+<nav id="mobile"><button data-pane="tool">도구</button><button data-pane="paint">색과 무늬</button><button data-pane="mask">영역</button><button data-pane="layers">레이어</button><button id="hand">이동</button></nav>
+<aside id="right">
+<section>
+<div class="between"><h2>채색 레이어 <span id="count"></span></h2><span id="changed" class="small"></span></div>
+<div class="row compact"><button id="master">모두 숨김</button><button id="higher" title="위로">↑</button><button id="lower" title="아래로">↓</button><button id="reset">예제 복원</button></div>
+<div id="groupBar" class="row compact" aria-label="종류별로 숨기기"></div>
+<p id="hint" class="muted">왼쪽 동그라미로 켜고 끕니다. 이름을 누르면 그 붓질을 수정합니다.</p>
+</section>
+<div id="layers"></div>
+<section><div class="between"><h2>밑그림 F</h2><span id="size" class="muted"></span></div><p id="storage" class="muted"></p></section>
+</aside>
+</main>
+<div id="notice" role="status" hidden></div>
+<dialog id="manual"><div class="between"><h1>픽셀 붓 사용법</h1><button id="close">닫기</button></div>
+<ol><li><b>먼저 비교해 보세요.</b> ‘누르면 F’를 길게 누르면 자동 채색만 보입니다. 마법사와 여행자, 수녀에는 그림을 보고 직접 만든 예시 레이어가 있습니다.</li>
+<li><b>붓으로 그리기</b>에서 색 B를 고르고 드래그하세요. A를 ‘밑색 유지’로 두면 기존 색 위에 B만 찍힙니다. 1px 연필은 B색으로 끊김 없는 가는 선을 긋습니다.</li>
+<li><b>범위 지정</b>에서 밑그림의 특정 색이나 자동 분류 영역만 고르세요. 올가미는 손을 떼면 닫힙니다. 채우기는 밑그림의 이어진 같은 색을 사용합니다. 보호 마스크는 앞서 그린 채색에도 적용됩니다.</li>
+<li><b>그라데이션</b>은 먼저 영역을 칠한 뒤 그 레이어를 고르고 ‘방향’으로 시작점부터 끝점까지 그으세요. ‘위치’는 붓질 전체를 옮깁니다. ‘범위 빼기’는 한 레이어에서만 붓으로 덜어 냅니다. ‘복원’은 모든 붓질을 덮어 밑그림 F를 보여줍니다.</li>
+<li><b>저장</b>에서 작업 JSON은 밑그림·보호 범위·레이어를 함께 담습니다. 다른 기기에서 열거나 AI에게 주고 같은 붓으로 수정을 요청할 수 있습니다. PNG는 현재 채색만 저장합니다.</li></ol>
+<p class="muted">탐색은 손바닥 또는 두 손가락으로 합니다. PC에서는 휠로 확대하고 스페이스를 누른 채 이동합니다. Ctrl+Z는 취소, Ctrl+Shift+Z는 다시 실행입니다. 원화는 이 PC에서 처리합니다. 편집기에 자동 생성 AI는 연결되지 않습니다.</p></dialog>
+<script src="brush.js"></script><script src="celpng.js"></script><script src="editor.js"></script>
+</body></html>

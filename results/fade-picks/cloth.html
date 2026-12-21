@@ -1,0 +1,346 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>PC98 디더링</title>
+<style>
+body{background:#13121c;color:#f6eee9;font:15px/1.55 system-ui;max-width:850px;margin:12px auto;padding:0 10px}a,output{color:#ffc985}h2{margin:8px 0}p{margin:6px 0;color:#cdc8dd}select,button{font:inherit;color:inherit;background:#292638;padding:7px;border:1px solid #56516c;border-radius:7px;margin:3px 0}button:disabled{opacity:.45}canvas{width:100%;image-rendering:pixelated;background:black;display:block}main{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}#after{touch-action:none;cursor:crosshair}#save{background:#f4c185;color:#23132a}small{display:block;margin:5px 0;color:#d6cce1}input{vertical-align:middle;accent-color:#f4c185}
+#levels{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}#levels button[aria-pressed=true]{background:#f4c185;color:#23132a;font-weight:700}#hint{min-height:3.1em;font-size:14px}#levels button{min-height:44px}select{max-width:100%}main>div{min-width:0}
+@media(max-width:600px){
+body:has(#clTool option:checked:not([value=""])) main{grid-template-columns:1fr}
+body:has(#clTool option:checked:not([value=""])) main>div:first-child{display:none}
+#clusterTools select{max-width:100%}}
+</style><a style="color:#ffda90" href="/cel/studio.html" target="_blank">셀 채색실 열기 ↗</a>
+<h2>PC98 디더링</h2>
+<style>
+#uploadPanel{background:#1e1b2c;border:1px solid #47415e;padding:10px;border-radius:10px;margin-bottom:8px}
+summary{cursor:pointer;color:#ffd09a;font-weight:600}#uploadPanel details{margin:9px 0}
+#uploadPanel label{display:inline-block;max-width:100%;margin-right:7px}
+#uploadPanel input[type=number]{width:58px;color:white;background:#302b43;padding:6px;border:1px solid #665b80}
+#localOpen{background:#fed092;color:#21162e}#swatches input{width:34px;height:34px;border:none;background:none}
+#localMsg{display:block}input[type=file]{max-width:100%}
+</style>
+<style>
+[hidden],body.scene .charOnly,body:not(.scene) .sceneOnly,body.scene #tool,body.scene #demo,body.waitImage #workbench{display:none!important}
+#preset{color:#ffda9f;font-weight:bold}#bgOptions{padding:7px 0;border-bottom:1px solid #48425d}
+#bgOptions input[type=range]{max-width:130px}#bgOptions small{margin-bottom:4px}
+body.scene main{grid-template-columns:1fr}
+body.scene #after{margin-top:4px}
+</style>
+<label>프리셋 <select id=preset><option value=character>캐릭터</option><option value=background>배경</option></select></label>
+<small id=presetHint></small>
+<details id=uploadPanel><summary>내 이미지 불러오기</summary>
+<small>원화를 선택하면 이 PC의 로컬 서버에서 자동 처리합니다. 파일은 저장하지 않습니다. 최대 23 MB · 1600만 픽셀, 출력 240만 픽셀. 투명도는 128 기준으로 구분합니다.</small>
+<label>원화 <input id=localSrc type=file accept="image/png,image/jpeg,image/webp" style="max-width:85%"></label>
+<details id=upSettings open><summary>축소 · 팔레트</summary>
+<label><input type=checkbox id=resize checked>출력 크기 설정</label>
+<label class=sceneOnly><input type=checkbox id=fill checked>중앙 자르기로 채우기</label><br>
+<label>가로 <input id=uw type=number value=480 min=8 max=4096></label>
+<label>세로 <input id=uh type=number value=640 min=8 max=4096></label><br>
+<label>방식 <select id=sampler></select></label> <label>최대 <input type=number min=2 max=16 id=cap value=16>색</label>
+<select id=depth aria-label="팔레트 정밀도"><option value=rgb444>RGB444</option><option value=rgb888>RGB888</option></select>
+<div class=sceneOnly id=bgOptions>
+<label>팔레트 <select id=budget><option value=D>D · 혼색 최적화</option><option value=E>E · 자동 절약</option></select></label>
+<label>패턴 <select id=bgPattern><option value=pg>Pixelglade C · 밀도 보정</option><option value=pgA>Pixelglade A · 기존</option><option value=auto>자동 · Pixelglade + Bayer</option><option value=legacy>기존 2×2</option><option value=checker>체커</option><option value=bayer>Bayer 4×4</option><option value=stripe>줄무늬</option><option value=diagonal>사선</option><option value=plain>감색만</option></select></label>
+<select id=bgGrid aria-label="패턴 크기"><option value=0>크기 자동</option><option value=2>2×2 고정</option><option value=4>4×4 고정</option></select>
+<br><label>오차 허용 <input type=range id=bgTol value=50><output>50</output></label>
+<label>패턴 가시성 <input type=range id=bgVis value=50><output>50</output></label>
+<small>밀도 보정은 Pixelglade C의 자동 크기에 적용됩니다. 중앙 자르기를 끄면 비율을 유지해 지정한 크기 안에 맞춥니다.</small></div>
+<details><summary>PixelOE 세부 설정</summary>
+<select id=oeMode></select> <label>패치 <input id=patch type=number min=2 max=4 value=3></label><label>선 두께 <input id=thick type=number min=0 max=4 value=3></label>
+<select id=sharp><option value=none>선명화 끔</option><option>unsharp</option><option>laplacian</option></select>
+<select id=weight><option>current</option><option>contrast_ratio</option><option>contrast_gated</option></select>
+<label><input type=checkbox id=match>색상 매칭</label><label class=charOnly><input type=checkbox id=soft checked>얼굴 선 완화</label>
+<label>하이브리드 비중 % <input id=oeMix type=number min=0 max=100 value=85></label>
+<label><input type=checkbox id=adaptive checked>적응형 비중</label><label><input type=checkbox id=recover>Snapper 선 복구</label></details>
+<div id=swatches></div><label><input type=checkbox id=fixed disabled>위 팔레트로 재계산</label>
+</details>
+<details id=analysisOptions><summary>자동 영역<span class=charOnly> · 피부 · 명암</span></summary>
+<label>영역 상한 <input id=zones type=number min=3 max=20 value=12></label>
+<select id=sense><option value=1>민감도 낮음</option><option value=2 selected>민감도 중간</option><option value=3>민감도 높음</option></select>
+<select id=matte><option value=auto>배경 자동</option><option value=edge>가장자리만</option><option value=off>배경 분리 끔</option></select><br>
+<div class=charOnly><label><input id=skin type=checkbox checked>피부 자동 감지</label>
+<select id=faceMode><option value=contour>윤곽 보호</option><option value=circle>원형 보호</option></select>
+<label>피부 목표 단계 <input id=steps type=number value=3 min=3 max=5></label>
+<label><input id=rim type=checkbox checked>림라이트 복원</label>
+<button id=point>왼쪽 원화에서 볼 지정</button><button id=unpoint>지정 해제</button>
+<br><label>얼굴 밖 피부 자동 혼색 <select id=bodyMix><option value=0>추가 혼색 끔</option><option value=.6>약</option><option value=1 selected>중</option><option value=1.4>강</option></select></label>
+<label>색차 혼색 <select id=strength><option value=0>끔</option><option value=.35>약</option><option value=.65 selected>중</option><option value=1>강</option></select></label>
+<label><input type=checkbox id=density checked>그림자 밀도 평활화 B</label></div></details>
+<small>위 설정은 다시 계산을 누르면 적용됩니다. 프리셋 전환과 재계산은 수동 영역과 붓 수정을 초기화합니다. 필요하면 영역 JSON을 먼저 저장하세요.</small>
+<label class=charOnly><input type=checkbox id=direct>자동 처리 없이 직접 편집</label>
+<label id=baseLabel style="display:none">같은 크기 감색본 (선택) <input id=localBase type=file accept="image/png"></label><br>
+<button id=localOpen>다시 계산</button> <button id=defaults>기본값 복원</button> 
+<output id=localMsg aria-live=polite></output></details>
+<div id=workbench><label class=charOnly>디더링 <select id=variant aria-label="디더링"></select></label>
+<select id=zoom aria-label="확대 범위"><option>허리</option><option>치마</option><option>상의</option><option>전신</option></select>
+<div class=charOnly><label><input type=checkbox id=preMix checked>사전 혼색 제한</label>　<label><input type=checkbox id=finalFace checked>최종 얼굴 보호</label></div>
+<label id=faceView hidden><input type=checkbox id=showGuard>얼굴 보호 범위 표시</label>
+<small id=processHint></small><div class=charOnly><strong>후처리 · 의상 보정</strong>
+<div id=levels role=group aria-label="의상 보정 강도"><button aria-pressed=true>끔</button><button>보수적</button><button>중간</button><button>강함</button></div>
+<p id=hint aria-live=polite></p>
+<label><input id=mark type=checkbox>후보 표시</label>　<output id=count></output>
+</div><div id=inkPanel></div><button id=exportZones>영역 JSON 저장</button><label> 불러오기 <input id=importZones type=file accept=".json" style="width:105px"></label><output id=zoneMsg></output><main><div><select id=left aria-label="비교 기준"><option>보정 전</option><option>감색 전 원화</option></select><canvas id=before></canvas></div>
+<div><select id=tool aria-label="붓"><option>보정 제외</option><option>보정 허용</option></select><span class=sceneOnly>디더링 결과</span><canvas id=after></canvas></div></main>
+<span class=charOnly><button id=none>전체 제외</button> <button id=all>전체 허용</button> <button id=undo>되돌리기</button> </span><button id=save>PNG 저장</button>
+<small class=charOnly>오른쪽 그림을 쓸어 후보를 제외하거나 허용하세요. 청록은 허용, 분홍은 제외입니다. 표시 색은 PNG에 들어가지 않습니다. 강도를 바꿔도 제외한 점은 그대로 유지됩니다.</small>
+<small><span class=charOnly>예제의 방식별 선택은 새로고침 전까지 유지됩니다.</span> <span id=dimensions></span></small>
+</div><script src="../regions/budget/extra.js"></script><script src="../regions/ink.js?v=461"></script><script>
+const $=id=>document.getElementById(id),states={}
+let w=427,h=640,crops=[[144,260,134,114],[110,280,232,232],[135,181,196,108],[0,0,w,h],[180,105,90,75],[199,144,50,28],[105,65,212,96],[285,340,124,85]]
+for(const row of [{"k": "hy", "name": "기본 혼합"}, {"k": "1", "name": "① 선명한 체크"}, {"k": "2", "name": "② 넓은 색면"}, {"k": "3", "name": "③ 남색과 입자"}, {"k": "4", "name": "④ 거친 질감"}, {"k": "L", "name": "L 종합"}, {"k": "T", "name": "T 색 공유"}, {"k": "Q", "name": "Q 패턴"}, {"k": "V", "name": "V 선택 혼합"}, {"k": "grid", "name": "규칙 격자"}, {"k": "A", "name": "A 초기 혼색"}, {"k": "B", "name": "B 선 보강"}, {"k": "C", "name": "C 선 연결"}, {"k": "D", "name": "D 추가 명암"}, {"k": "E", "name": "E 찬 그림자"}, {"k": "F", "name": "F 재질별 패턴"}, {"k": "G", "name": "G 불규칙 체크"}, {"k": "H", "name": "H 블루 노이즈"}, {"k": "I", "name": "I 점 무리"}, {"k": "J", "name": "J 빛 분산"}, {"k": "K", "name": "K 밀도 변조"}, {"k": "M", "name": "M 국소 오차"}, {"k": "N", "name": "N 가는 빛"}, {"k": "plain", "name": "단색 감색 대조군"}])$('variant').add(new Option(row.name,row.k))
+let state,drag=false,seq=0
+const levels=Array.from($('levels').children)
+const hints=['원래 디더링을 유지합니다. 강도를 선택하면 오른쪽에 보정 결과가 보입니다.','주변 5×5 픽셀을 함께 봐도 원화보다 따뜻하게 튀는 점만 줄입니다.','주변 색차 기준을 낮춰 작은 살구색 점까지 더 줄입니다.','의상 색의 통일감을 우선합니다. 원화의 따뜻한 반사광이나 비침도 줄어들 수 있습니다.']
+function level(n){
+ if(!state)return
+ drag=false;state.level=n
+ const active=n!==0
+ levels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)))
+ $('hint').textContent=hints[n]
+ for(const id of ['tool','all','none','mark'])$(id).disabled=!active
+ if(!active)$('mark').checked=false
+ render()
+}
+levels.forEach((b,n)=>b.onclick=()=>level(n))
+async function load(){
+ const ticket=++seq,method=$('variant').value
+ const local=method==='local',side=+$('preMix').checked
+ const k=local?'local':method+'-'+side
+ $('preMix').disabled=local||method==='plain'
+ $('finalFace').disabled=local
+ $('processHint').textContent='직접 열기는 영역 분류와 후처리 전용입니다.'
+ w=local?states.local.a.width:427;h=local?states.local.a.height:640
+ crops=local?[[0,0,w,h]]:[[144,260,134,114],[110,280,232,232],[135,181,196,108],[0,0,w,h],[180,105,90,75],[199,144,50,28],[105,65,212,96],[285,340,124,85]]
+ const prev=$('zoom').value
+ $('zoom').replaceChildren(...(local?['전체']:['허리','치마','상의','전신','얼굴','턱','모자','망토']).map(v=>new Option(v,v)))
+ if(!local)$('zoom').value=prev==='전체'?'전신':prev
+ $('dimensions').textContent=w+' × '+h+(local?' · 기기 이미지':' · RGB444 팔레트 · 최대 16색')
+ drag=false;zoneDrag=null;state=null;$('zoneShow').checked=false;$('inkPanel').inert=true;$('save').disabled=true;$('count').textContent='불러오는 중'
+ state=states[k];$('zoneTool').value='off';toolUI();clusters.clear();inkPanel.reset();$('inkPanel').inert=false;zoneUI();$('save').disabled=false;level(state.level)
+ if(location.hash==='#background'&&state.zones[0].name==='배경'){
+  $('clCurrent').value='0';$('clCurrent').onchange({target:$('clCurrent')})
+ }
+ if(local)$('hint').textContent='기기 이미지는 영역 편집에 사용합니다. 아래에서 클러스터와 색 제한을 조절하세요.'
+}
+function output(mark){
+ const {a,layers,spots,ranks,on,level}=state
+ const data=new Uint8ClampedArray(a.data)
+ if(state.background)for(const z of state.zones){
+  if(!z.tile)continue
+  for(let i=0;i<z.mask.length;i++)if(z.mask[i]&&data[4*i+3])data.set(state.palette[z.tile[i]],4*i)
+ }
+ if(state.extra?.length){
+  for(const z of state.zones){
+   const layer=state.extra[z.blend]
+   if(!layer)continue
+   for(let i=0;i<layer.length;i++)if(z.mask[i]&&data[4*i+3])data.set(state.palette[layer[i]],4*i)
+  }
+ }
+ spots.forEach((i,n)=>{
+  if(ranks[n]>level)return
+  if(on[n])data.set(layers[level].data.subarray(i,i+3),i)
+ })
+ inkPanel.apply(data,state.s.data,w,state.palette,state.zones)
+ if(state.uploadFace&&$('finalFace').checked)state.uploadFace.forEach((v,i)=>{if(v)data.set(a.data.subarray(4*i,4*i+3),4*i)})
+ if(mark)spots.forEach((i,n)=>{if(ranks[n]<=level)data.set(on[n]?[0,255,216]:[255,40,139],i)})
+ return new ImageData(data,w,h)
+}
+function render(){
+ if(!state)return
+ const [x,y,W,H]=crops[$('zoom').selectedIndex]
+ const right=output($('mark').checked)
+ if($('zoneShow').checked)currentZone().mask.forEach((on,i)=>{if(on){const j=4*i;right.data[j]*=.55;right.data[j+1]=right.data[j+1]*.55+110;right.data[j+2]=right.data[j+2]*.55+92}})
+ if(state.uploadFace&&$('showGuard').checked)state.uploadFace.forEach((v,i)=>{
+  if(v){const j=4*i;right.data[j]*=.45;right.data[j+1]=right.data[j+1]*.45+138;right.data[j+2]=right.data[j+2]*.45+124}
+ })
+ clusters.overlay(right.data)
+ for(const [id,im] of [['before',$('left').selectedIndex?state.s:state.a],['after',right]]){
+ const c=$(id);c.width=W;c.height=H;c.getContext('2d').putImageData(im,-x,-y)}
+ let candidates=0,allowed=0
+ state.ranks.forEach((r,i)=>{if(r<=state.level){candidates++;allowed+=state.on[i]}})
+ $('count').textContent='후보 '+candidates+' · 제외 '+(candidates-allowed)+' · 적용 '+allowed+' px'
+ $('undo').disabled=!state.level||!state.history.length
+}
+function remember(){state.history.push(state.on.slice());if(state.history.length>30)state.history.shift()}
+function paint(e){
+ if(!drag||!state)return
+ const r=$('after').getBoundingClientRect(),[x,y,W,H]=crops[$('zoom').selectedIndex]
+ const X=x+(e.clientX-r.left)*W/r.width,Y=y+(e.clientY-r.top)*H/r.height
+ state.spots.forEach((i,n)=>{if(Math.hypot((i/4)%w+.5-X,Math.floor(i/4/w)+.5-Y)<W*.045)state.on[n]=$('tool').selectedIndex})
+ render()
+}
+$('after').onpointerdown=e=>{if(!state)return;if($('zoneTool').value!=='off'){zoneStart(e);return}if(!state.level)return;remember();drag=true;$('after').setPointerCapture(e.pointerId);paint(e)}
+$('after').onpointermove=e=>zoneDrag?zonePaint(e):paint(e);$('after').onlostpointercapture=()=>{drag=false;zoneDrag=null}
+
+for(const id of ['left','mark','zoom'])$(id).onchange=render
+for(const id of ['none','all'])$(id).onclick=()=>{if(state){remember();state.on.fill(id==='all'?1:0);render()}}
+$('undo').onclick=()=>{if(state?.history.length){state.on=state.history.pop();render()}}
+$('save').onclick=()=>{
+ const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(output(false),0,0)
+ const a=document.createElement('a');a.download=state.background?'PC98-bg-'+state.config.budget+'-'+state.config.pattern+'.png':'PC98-'+$('variant').value+($('preMix').checked?'-mix':'-free')+($('finalFace').checked?'-face':'-native')+['-base','-conservative','-medium','-strong'][state.level]+'.png';a.href=c.toDataURL();a.click()
+}
+function zone(n){return {name:'영역 '+n,mask:new Uint8Array(w*h),ban:[]}}
+const currentZone=()=>state.zones[state.active]
+function zoneRemember(){
+ state.stack.push({zones:structuredClone(state.zones),active:state.active})
+ if(state.stack.length>Math.max(1,Math.min(12,Math.floor(32000000/(w*h*state.zones.length)))))state.stack.shift()
+}
+function zoneAdd(area){
+ if(!state||state.zones.length>=24)return false
+ zoneRemember();const l=zone(state.zones.length+1)
+ if(area){l.name=area.name;for(const i of area.q)l.mask[i]=1}
+ state.active=state.zones.length;state.zones.push(l)
+ $('zoneShow').checked=true;zoneUI();render();return true
+}
+const inkPanel=palettePanel($('inkPanel'),{
+ get:()=>state?{p:state.palette,w,src:state.s.data,base:state.a.data,layer:currentZone()}:null,
+ add:zoneAdd,before:zoneRemember,finish(){zoneUI();render()},
+ draw(){$('zoneShow').checked=false;$('mark').checked=false;render()}
+})
+$('inkPanel').querySelector('summary').textContent='후처리 · 영역 편집 및 허용·금지 팔레트'
+$('inkTools').innerHTML=`<hr><select hidden id=zoneList aria-label="편집할 영역"></select> <button id=zoneAdd>새 영역</button> <button id=zoneDelete>삭제</button>
+<div class=sceneOnly>
+<label>이 영역의 패턴 <select id=zonePattern></select></label>
+<label>가시성 <input id=zoneVis type=range value=50><output>50</output></label>
+<button id=zoneApply>영역에 적용</button><output id=zoneResult></output>
+<small>영역을 그린 뒤 적용하세요. 겹치면 뒤 영역이 우선합니다. 모양을 바꾼 뒤에는 다시 적용하세요.</small></div>
+<div id=zoneBlendBox hidden><label>선택 영역 추가 혼색 <select id=zoneBlend><option value="-1">기본 유지</option><option value="0">추가 혼색 끔</option><option value="1">약</option><option value="2">중간</option><option value="3">강함</option></select></label>
+<small>영역 표시를 끄면 결과가 보입니다. 피부는 피부 명암을, 다른 영역은 원화에 가까운 두 색을 사용합니다. 겹치면 뒤 영역의 지정이 우선하며 최종 얼굴 보호는 유지됩니다.</small></div>
+<br><select id=zoneTool aria-label="영역 도구"><option value=off>의상 보정 붓</option><option value=fill>이어진 색 선택</option><option value=paint>영역 붓</option><option value=erase>영역 지우개</option></select>
+<input id=zoneSize type=range min=1 max=100 value=24 aria-label="색 허용차 또는 붓 크기"><span id=zoneValue></span>
+<br><label><input type=checkbox id=zoneShow>영역 표시</label> <button id=zoneUndo>영역 실행 취소</button>
+<small>오른쪽 그림에서 선택합니다. 허용차는 원화 기준입니다. 청록색은 편집용 표시입니다. PNG에는 반영되지 않습니다.</small><hr>`
+$('inkTools').insertAdjacentHTML('afterbegin','<div id="clusterTools"></div>')
+const clusters=zoneControls($('clusterTools'),$('after'),{
+ get:()=>state?{zones:state.zones,active:state.active,w}:null,
+ crop:()=>crops[$('zoom').selectedIndex],before:zoneRemember,select:i=>state.active=i,
+ show(){$('zoneShow').checked=true;$('mark').checked=false},
+ finish(){zoneUI();render()},draw:render,undo:()=>$('zoneUndo').click(),
+ reset(opt){zoneRemember();state.zones=autoZones(state.s.data,w,state.a.data,state.palette,opt);state.active=0;zoneUI()}
+})
+$('showGuard').onchange=render
+$('zoneBlend').onchange=()=>{
+ if(!state?.extra?.length)return
+ zoneRemember();currentZone().blend=+$('zoneBlend').value
+ $('zoneShow').checked=false;zoneUI();render()
+}
+function zoneUI(){
+ if(state.background){
+  $('zonePattern').value=currentZone()?.pattern||''
+  $('zoneVis').value=currentZone()?.visibility??50
+  $('zoneVis').nextElementSibling.value=$('zoneVis').value
+ }
+ $('faceView').hidden=!state.uploadFace?.some(Boolean)
+ $('zoneBlendBox').hidden=!state.extra?.length
+ $('zoneBlend').value=String(currentZone()?.blend??-1)
+ clusters.refresh()
+ inkPanel.refresh()
+ $('zoneList').replaceChildren(...state.zones.map((l,i)=>new Option((i+1)+' · '+l.name,i)))
+ $('zoneList').selectedIndex=state.active
+ $('zoneUndo').disabled=!state.stack.length;$('zoneAdd').disabled=state.zones.length>=24
+}
+$('zoneList').onchange=()=>{clusters.clear();state.active=+$('zoneList').value;$('zoneShow').checked=true;zoneUI();render()}
+$('zoneAdd').onclick=()=>{if(zoneAdd()){clusters.clear();$('zoneTool').value='fill';toolUI()}}
+$('zoneDelete').onclick=()=>{if(!state)return;zoneRemember();state.zones.splice(state.active,1);if(!state.zones.length)state.zones.push(zone(1));state.active=Math.min(state.active,state.zones.length-1);zoneUI();render()}
+$('zoneUndo').onclick=()=>{if(state?.stack.length){Object.assign(state,state.stack.pop());zoneUI();render()}}
+$('zoneShow').onchange=render
+let zoneDrag=null
+function toolUI(){
+ const t=$('zoneTool').value
+ $('zoneSize').disabled=t==='off'
+ $('zoneValue').textContent=t==='off'?'':t==='fill'?'허용차 '+$('zoneSize').value:'반경 '+radius()+' px'
+}
+function radius(){return Math.ceil(+$('zoneSize').value/4)}
+$('zoneTool').onchange=()=>{clusters.clear();toolUI();render()};$('zoneSize').oninput=toolUI;toolUI()
+function zoneStart(e){
+ zoneRemember();$('zoneShow').checked=true;$('zoneUndo').disabled=false
+ $('after').setPointerCapture(e.pointerId);zoneDrag=[];zonePaint(e)
+}
+function zonePaint(e){
+ const [x,y,W,H]=crops[$('zoom').selectedIndex],r=$('after').getBoundingClientRect()
+ const X=Math.floor(x+(e.clientX-r.left)*W/r.width),Y=Math.floor(y+(e.clientY-r.top)*H/r.height)
+ if(X<x||X>=x+W||Y<y||Y>=y+H)return
+ const m=currentZone().mask,t=$('zoneTool').value
+ if(t==='fill'){RegionInk.fill(state.s.data,w,m,Y*w+X,+$('zoneSize').value);zoneDrag=null}
+ else{
+ const [px=X,py=Y]=zoneDrag,R=radius(),steps=Math.max(1,Math.ceil(Math.hypot(px-X,py-Y)/R))
+ for(let u=1;u<=steps;u++){
+ const cx=Math.round(px+(X-px)*u/steps),cy=Math.round(py+(Y-py)*u/steps)
+ for(let j=Math.max(y,cy-R);j<Math.min(y+H,cy+R+1);j++)for(let i=Math.max(x,cx-R);i<Math.min(x+W,cx+R+1);i++)if((i-cx)**2+(j-cy)**2<=R*R)m[j*w+i]=t==='paint'?1:0
+ }
+ zoneDrag=[X,Y]
+ }
+ render()
+}
+if(location.hash==='#palette'||['#clusters','#background'].includes(location.hash))document.querySelector('.inks').open=true
+if(['#clusters','#background'].includes(location.hash))$('zoom').value='전신'
+if(location.search==='?hybrid')$('preMix').checked=false
+$('finalFace').onchange=render
+$('uploadPanel').open=true
+$('save').disabled=true
+$('processHint').textContent='원화를 선택하면 자동으로 변환합니다.'
+function start(){levels.forEach(b=>b.disabled=true);return load().then(()=>{if(state)levels.forEach((b,i)=>b.disabled=$('variant').value==='local'&&i>0)}).catch(()=>{$('count').textContent='불러오기 실패 · 새로고침해 주세요'})}
+$('localOpen').onclick=async()=>{
+ const file=$('localSrc').files[0],baseFile=$('localBase').files[0]
+ if(!file){$('localMsg').textContent='원화를 선택하세요.';return}
+ async function decode(file){
+  const im=await createImageBitmap(file)
+  if(im.width*im.height>2400000){im.close();throw Error('메모리 보호를 위해 240만 픽셀 이하로 열어 주세요.')}
+  const c=document.createElement('canvas');c.width=im.width;c.height=im.height
+  const g=c.getContext('2d');g.drawImage(im,0,0);im.close()
+  return g.getImageData(0,0,c.width,c.height)
+ }
+ try{
+  $('localOpen').disabled=true
+  const s=await decode(file),a=baseFile?await decode(baseFile):s
+  if(a.width!==s.width||a.height!==s.height)throw Error('그림 크기가 서로 달라요.')
+  const colors=new Map()
+  for(let i=0;i<a.data.length&&colors.size<=16;i+=4){
+   if(!a.data[i+3])continue
+   const c=a.data.slice(i,i+3);colors.set(c.join(),Array.from(c))
+  }
+  if(baseFile&&colors.size>16)throw Error('감색본은 16색 이하여야 합니다.')
+  const palette=colors.size<=16?[...colors.values()]:[]
+  const zones=autoZones(s.data,s.width,a.data,palette)
+  states.local={palette,zones,active:0,stack:[],a,s,layers:[a],spots:[],ranks:[],level:0,on:new Uint8Array(0),history:[]}
+  if(!$('variant').querySelector('[value=local]'))$('variant').add(new Option('내 이미지','local'))
+  $('variant').value='local';document.querySelector('.inks').open=true
+  $('localMsg').textContent=palette.length?' 영역 편집과 색 제한 사용 가능':' 전체 색상 원화 · 영역 편집 전용'
+  start()
+ }catch(e){$('localMsg').textContent=e.message}finally{$('localOpen').disabled=false}
+}
+function byteString(bytes){
+ let raw=''
+ for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return btoa(raw)
+}
+$('exportZones').onclick=()=>{
+ if(!state)return
+ const zones=state.zones.map(({name,mask,ban,blend,tile,pattern,visibility})=>{
+ const runs=[]
+ for(let i=0;i<mask.length;){if(!mask[i]){i++;continue}let j=i++;while(mask[i])i++;runs.push(j,i)}
+ return {name,ban,runs,blend,pattern,visibility,indices:tile?byteString(tile):undefined}})
+ const a=document.createElement('a');a.download='zones-'+$('variant').value+'.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({w,h,p:state.palette,zones})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+$('importZones').onchange=async e=>{
+ const file=e.target.files[0],target=state;if(!file||!state)return
+ try{
+ const obj=JSON.parse(await file.text())
+ if(state!==target||obj.w!==w||obj.h!==h||!Array.isArray(obj.zones)||!obj.zones.length||obj.zones.length>24)throw Error()
+ const same=JSON.stringify(obj.p)===JSON.stringify(state.palette)
+ const layers=obj.zones.map(({name,ban,runs,blend,indices,pattern,visibility})=>{
+ if(typeof name!=='string'||!Array.isArray(runs)||runs.length%2||!Array.isArray(ban)||same&&ban.length&&(!ban.every(i=>Number.isInteger(i)&&state.palette[i])||ban.length>=state.palette.length))throw Error()
+ const mask=new Uint8Array(w*h)
+ let end=0
+ for(let j=0;j<runs.length;j+=2){let a=runs[j],b=runs[j+1];if(!Number.isInteger(a)||!Number.isInteger(b)||a<end||b<=a||b>w*h)throw Error();mask.fill(1,a,b);end=b}
+ let patch={}
+ if(same&&state.background&&indices){
+  const tile=Uint8Array.from(atob(indices),c=>c.charCodeAt(0))
+  if(tile.length!==w*h||tile.some(i=>i>=state.palette.length))throw Error()
+  patch={tile,pattern,visibility}
+ }
+ return {...patch,name,mask,ban:same?ban:[],blend:[0,1,2,3].includes(blend)?blend:-1}})
+ zoneRemember();clusters.clear();state.zones=layers;state.active=0;inkPanel.reset();zoneUI();render()
+ $('zoneMsg').textContent=same?'영역 복원 완료':'팔레트가 달라 영역만 복원했습니다.'
+ }catch{$('zoneMsg').textContent='같은 크기의 영역 JSON을 확인하세요.'}finally{e.target.value=''}
+}
+$('variant').value='hy';
+</script><script src="upload.js?v=491"></script></html>
